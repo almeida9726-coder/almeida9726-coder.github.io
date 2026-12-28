@@ -21,6 +21,25 @@
 #sbcalc .saldo{font-size:20px;margin:0 0 10px}
 #sbcalc .hist{max-height:460px;overflow:auto}
 #sbcalc summary{cursor:pointer;padding:6px 0;font-size:14px;border-top:1px solid #ddd}
+/* versão compacta */
+#sbcalc{margin:8px auto;padding:12px;gap:12px;max-width:760px;font-size:13px}
+#sbcalc h3{font-size:16px;margin:0 0 8px}
+#sbcalc label{font-size:12px;margin-bottom:6px}
+#sbcalc input,#sbcalc select{margin-top:2px!important;padding:5px 7px!important;font-size:13px!important}
+#sbcalc .odds{gap:0 6px}
+#sbcalc .res{margin-top:4px;padding-top:6px}
+#sbcalc .res p{margin:3px 0}
+#sbcalc .jogos{max-height:96px!important;margin-bottom:4px!important}
+#sbcalc .jogos button{padding:4px 6px!important;font-size:12px}
+#sbcalc .jogo,#sbcalc .aviso{margin:4px 0}
+#sbcalc .salvar{padding:8px!important;font-size:14px!important;margin-top:4px!important}
+#sbcalc .saldo{font-size:15px}
+#sbcalc .hist{max-height:360px}
+#sbcalc summary{font-size:12px;padding:3px 0}
+#sbcalc small{margin-top:6px;font-size:11px}
+#sbcalc [hidden]{display:none!important}
+#sbcalc .odds{align-items:start}
+#sbcalc .odds{grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr) minmax(0,.9fr)}
 </style>
 <aside class="lado">
 <h3>Mês</h3>
@@ -30,71 +49,93 @@
 </aside>
 <div class="main">
 <h3>Calculadora de surebet</h3>
-<label>&#128269; Pesquisar jogos de hoje<input class="busca" type="search" placeholder="Time ou liga, ex.: NBA"></label>
-<div class="jogos" style="max-height:180px;overflow:auto;margin-bottom:8px">Carregando jogos…</div>
+<label>&#128269; Pesquisar jogos da semana<input class="busca" type="search" placeholder="Time ou liga, ex.: NBA"></label>
+<div class="jogos" style="max-height:180px;overflow:auto;margin-bottom:8px" hidden></div>
 <p class="jogo" hidden></p>
 <script>
 (function(){
   var box = document.getElementById('sbcalc');
-  var busca = box.querySelector('.busca'), lista = box.querySelector('.jogos');
-  var jogos = [];
-  var d = new Date();
-  var dia = '' + d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2);
-  function limpo(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
-  function mostrar(){
-    var q = limpo(busca.value.trim());
-    var achados = jogos.filter(function(j){ return limpo(j).indexOf(q) > -1; });
-    lista.textContent = achados.length ? '' : 'Nenhum jogo encontrado.';
-    achados.forEach(function(j){
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = j;
-      b.style.cssText = 'display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer';
-      b.onclick = function(){
-        box.querySelector('.jogo').textContent = j;
-        busca.value = j;
-        busca.title = j;
-        lista.hidden = true;
-      };
-      lista.appendChild(b);
-    });
-  }
+  var busca = box.querySelector('.busca'), lista = box.querySelector('.jogos'), escolhido = box.querySelector('.jogo');
+  var jogos = [], falhou = false, carregando = true;
   var ligas = [
     ['Futebol', 'soccer/all', ''],
     ['NFL', 'football/nfl', ''],
     ['NCAA futebol americano', 'football/college-football', '&groups=80'],
     ['NBA', 'basketball/nba', ''],
     ['WNBA', 'basketball/wnba', ''],
-    ['NCAA masculino', 'basketball/mens-college-basketball', '&groups=50'],
-    ['NCAA feminino', 'basketball/womens-college-basketball', '&groups=50']
+    ['NCAA basquete masculino', 'basketball/mens-college-basketball', '&groups=50'],
+    ['NCAA basquete feminino', 'basketball/womens-college-basketball', '&groups=50']
   ];
-  var falhas = [];
-  Promise.all(ligas.map(function(l){
-    return fetch('https://site.api.espn.com/apis/site/v2/sports/' + l[1] + '/scoreboard?limit=500&dates=' + dia + l[2])
-      .then(function(r){ if (!r.ok) throw new Error(); return r.json(); })
-      .then(function(data){
-        return (data.events || []).map(function(e){
-          var hora = new Date(e.date).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
-          return hora + ' - ' + l[0] + ' - ' + e.name;
-        });
-      })
-      .catch(function(){ falhas.push(l[0]); return []; });
-  })).then(function(grupos){
-    jogos = [].concat.apply([], grupos).sort();
-    if (falhas.length === ligas.length) {
-      lista.innerHTML = '<a href="https://www.google.com/search?q=jogos+de+hoje" target="_blank" rel="noopener">Não foi possível carregar. Ver jogos de hoje no Google</a>';
-      return;
-    }
-    busca.addEventListener('input', function(){
-      box.querySelector('.jogo').textContent = '';
-      busca.title = '';
-      lista.hidden = false;
-      mostrar();
+  function dois(n){ return ('0' + n).slice(-2); }
+  function limpo(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+  function confronto(nome){
+    var t = String(nome).split(' at ');
+    if (t.length === 2) return t[1] + ' x ' + t[0];
+    return String(nome).replace(/ (vs\.?|v) /, ' x ');
+  }
+  function mostrar(){
+    var palavras = limpo(busca.value).split(/\s+/).filter(Boolean);
+    lista.hidden = !palavras.length;
+    if (!palavras.length) return;
+    var achados = jogos.filter(function(j){
+      var t = limpo(j.texto);
+      return palavras.every(function(p){ return t.indexOf(p) > -1; });
     });
-    busca.addEventListener('focus', function(){ busca.select(); });
+    lista.textContent = achados.length ? '' : carregando ? 'Carregando jogos…' : 'Nenhum jogo encontrado.';
+    achados.slice(0, 100).forEach(function(j){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = j.texto;
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer';
+      b.onclick = function(){
+        escolhido.textContent = j.texto;
+        busca.value = j.texto;
+        busca.title = j.texto;
+        lista.hidden = true;
+      };
+      lista.appendChild(b);
+    });
+    if (falhou) {
+      var a = document.createElement('a');
+      a.href = 'https://www.google.com/search?q=jogos+da+semana';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'Parte dos jogos não carregou. Ver no Google';
+      lista.appendChild(a);
+    }
+  }
+  var pedidos = [], vistos = {};
+  for (var i = 0; i < 7; i++) {
+    var d = new Date();
+    d.setDate(d.getDate() + i);
+    var dia = '' + d.getFullYear() + dois(d.getMonth()+1) + dois(d.getDate());
+    ligas.forEach(function(l){
+      pedidos.push(fetch('https://site.api.espn.com/apis/site/v2/sports/' + l[1] + '/scoreboard?limit=500&dates=' + dia + l[2])
+        .then(function(r){ if (!r.ok) throw new Error(); return r.json(); })
+        .then(function(data){
+          (data.events || []).forEach(function(e){
+            var chave = l[1] + (e.id || e.name + e.date);
+            if (vistos[chave]) return;
+            vistos[chave] = true;
+            var q = new Date(e.date);
+            jogos.push({quando: q.getTime(), texto: dois(q.getDate()) + '/' + dois(q.getMonth()+1) + ' ' + dois(q.getHours()) + ':' + dois(q.getMinutes()) + ' - ' + l[0] + ' - ' + confronto(e.name)});
+          });
+        })
+        .catch(function(){ falhou = true; }));
+    });
+  }
+  Promise.all(pedidos).then(function(){
+    carregando = false;
+    jogos.sort(function(a,b){ return a.quando - b.quando; });
     mostrar();
-    if (falhas.length) lista.insertAdjacentText('afterbegin', 'Não carregou: ' + falhas.join(', ') + '. ');
   });
+  busca.addEventListener('input', function(){
+    escolhido.textContent = '';
+    busca.title = '';
+    mostrar();
+  });
+  busca.addEventListener('focus', function(){ busca.select(); });
+  lista.hidden = true;
 })();
 </script>
 <label>Estratégia<select class="tipo" style="display:block;width:100%;margin-top:4px;padding:10px;font-size:16px">
@@ -104,15 +145,35 @@
 <option value="capturar">Capturar freebet</option>
 <option value="extrair">Extrair freebet</option>
 </select></label>
-<label><span class="rotulo">Valor total (R$)</span><input class="total" type="text" inputmode="decimal" value="1000"></label>
 <div class="odds">
-<label>Odd 1<input class="odd" type="text" inputmode="decimal" value="2,10"></label>
-<label>Odd 2<input class="odd" type="text" inputmode="decimal" value="2,05"></label>
-<label>Odd 3 (opcional)<input class="odd" type="text" inputmode="decimal"></label>
-<label>Casa 1<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
-<label>Casa 2<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
-<label>Casa 3<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
+<label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 1" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 1" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 1" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
+<div style="grid-column:1/-1;display:flex;gap:6px">
+<input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 1" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
+<input class="p-au" type="text" inputmode="decimal" placeholder="Aumento %" aria-label="Aumento % na odd 1" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
 </div>
+<label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 2" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 2" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 2" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
+<div style="grid-column:1/-1;display:flex;gap:6px">
+<input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 2" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
+<input class="p-au" type="text" inputmode="decimal" placeholder="Aumento %" aria-label="Aumento % na odd 2" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
+</div>
+<label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 3" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 3" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 3" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
+<div style="grid-column:1/-1;display:flex;gap:6px">
+<input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 3" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
+<input class="p-au" type="text" inputmode="decimal" placeholder="Aumento %" aria-label="Aumento % na odd 3" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
+</div>
+</div>
+<div style="display:flex;gap:6px;margin-bottom:6px">
+<button type="button" class="liga" data-x="com" aria-pressed="false" style="flex:1;padding:5px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">+ Comissão</button>
+<button type="button" class="liga" data-x="cb" aria-pressed="false" style="flex:1;padding:5px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">+ Cashback</button>
+<button type="button" class="liga" data-x="au" aria-pressed="false" style="flex:1;padding:5px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">+ Aumento</button>
+</div>
+<p class="cotacao" style="margin:0 0 6px;font-size:11px">Buscando cotação do dólar…</p>
 <datalist id="sb-casas">
 <option value="jogada7"></option>
 <option value="1win"></option>
@@ -132,6 +193,7 @@
 <option value="aliga"></option>
 <option value="riobet"></option>
 </datalist>
+<button type="button" class="auto" hidden style="margin-bottom:8px;padding:8px 12px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">Voltar à divisão automática</button>
 <div class="res" aria-live="polite"></div>
 <button type="button" class="salvar" style="width:100%;padding:12px;margin-top:8px;border:0;border-radius:4px;background:#14532d;color:#fff;font-size:16px;cursor:pointer">Salvar surebet</button>
 <p class="aviso" aria-live="polite"></p>
@@ -149,54 +211,141 @@
   function brl(v){ return v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'}); }
   function calc(){
     box.dados = null;
-    var total = num(box.querySelector('.total'));
+    Array.prototype.forEach.call(box.querySelectorAll('.valor'), function(c){ if (!c.getAttribute('data-d') && c !== document.activeElement) c.value = ''; });
     var inputs = Array.prototype.slice.call(box.querySelectorAll('.odd'));
     var filled = inputs.filter(function(i){ return i.value.trim() !== ''; });
     var odds = filled.map(num);
-    if (!(total > 0) || odds.length < 2 || !odds.every(function(o){ return o > 1 && isFinite(o); })) {
-      res.innerHTML = '<p>Preencha o valor total e pelo menos duas odds maiores que 1.</p>';
+    if (odds.length < 2 || !odds.every(function(o){ return o > 1 && isFinite(o); })) {
+      res.innerHTML = '<p>Preencha pelo menos duas odds maiores que 1.</p>';
       return;
     }
     var t = tipo.value;
-    var soma = odds.reduce(function(a,o){ return a + 1/o; }, 0);
-    var apostas, investido, lucro;
-    if (t !== 'normal' && t !== 'duplo' && inputs[0].value.trim() === '') {
-      res.innerHTML = '<p>Nesta estratégia, preencha a odd 1.</p>';
-      return;
+    function extra(x){
+      var campos = box.querySelectorAll('.p-' + x);
+      var ligado = !campos[0].hidden;
+      return filled.map(function(el){
+        var v = ligado ? num(campos[inputs.indexOf(el)]) : 0;
+        return v > 0 ? v/100 : 0;
+      });
     }
-    if (t === 'normal' || t === 'duplo') {
-      apostas = odds.map(function(o){ return total/o/soma; });
-      investido = total;
-      lucro = total/soma - total;
-    } else {
-      var retorno = t === 'extrair' ? total*(odds[0]-1) : total*odds[0];
-      apostas = odds.map(function(o,k){ return k === 0 ? total : retorno/o; });
-      var cobertura = apostas.slice(1).reduce(function(a,v){ return a + v; }, 0);
-      investido = t === 'extrair' ? cobertura : total + cobertura;
-      lucro = retorno - investido;
-    }
-    var html = '<p class="' + (lucro >= 0 ? 'ok">Lucro garantido: ' : 'no">' + (t === 'capturar' ? 'Custo para capturar: ' : 'Prejuízo: ')) + brl(Math.abs(lucro)) + '</p>';
-    if (t === 'extrair') html += '<p>Aproveitamento da freebet: ' + (lucro/total*100).toFixed(1).replace('.', ',') + '%</p>';
+    var com = extra('com'), cb = extra('cb'), au = extra('au');
+    var ganho = odds.map(function(o,k){
+      var premio = (o - 1) * (1 + au[k]) * (1 - Math.min(com[k], 1));
+      return t === 'extrair' && k === 0 ? premio : 1 + premio;
+    });
+    var volta = cb.map(function(c,k){ return t === 'extrair' && k === 0 ? 0 : Math.min(c, 1); });
+    var base = ganho.map(function(g,k){ return g - volta[k]; });
+    if (base.some(function(v){ return !(v > 0); })) { res.innerHTML = '<p>Confira os percentuais informados.</p>'; return; }
+    var todos = box.querySelectorAll('.valor'), trocas = box.querySelectorAll('.moeda');
+    var digitados = [];
+    filled.forEach(function(el, k){
+      var c = todos[inputs.indexOf(el)];
+      if (c.getAttribute('data-d') && num(c) > 0) digitados.push(k);
+    });
+    if (!digitados.length) { res.innerHTML = '<p>Digite o valor em uma das odds para calcular as outras.</p>'; return; }
+    box.manual = digitados.length > 1;
+    var ref = digitados[0], posRef = inputs.indexOf(filled[ref]);
+    var taxa = trocas[posRef].getAttribute('data-m') === 'USD' ? box.cotacao : 1;
+    if (!(taxa > 0)) { res.innerHTML = '<p>Sem cotação do dólar no momento. Volte o valor para R$.</p>'; return; }
+    var valorRef = num(todos[posRef]) * taxa;
+    var apostas = base.map(function(v){ return valorRef*base[ref]/v; });
+    function somaInvestido(){ return apostas.reduce(function(a,v,k){ return t === 'extrair' && k === 0 ? a : a + v; }, 0); }
+    investido = somaInvestido();
+    var campos = box.querySelectorAll('.valor');
+    var moedas = box.querySelectorAll('.moeda');
+    var fator = filled.map(function(el){ return moedas[inputs.indexOf(el)].getAttribute('data-m') === 'USD' ? box.cotacao : 1; });
+    if (fator.some(function(f){ return !(f > 0); })) { res.innerHTML = '<p>Sem cotação do dólar no momento. Volte o valor para R$.</p>'; return; }
+    function dinheiro(v,k){ return fator[k] === 1 ? brl(v) : 'US$ ' + (v/fator[k]).toFixed(2).replace('.', ',') + ' (' + brl(v) + ')'; }
+    apostas = apostas.map(function(auto,k){
+      var c = campos[inputs.indexOf(filled[k])];
+      if (c.getAttribute('data-d')) { var v = num(c); return v > 0 ? v*fator[k] : 0; }
+      var acima = digitados.filter(function(d){ return d < k; }).pop();
+      if (acima !== undefined) auto = num(campos[inputs.indexOf(filled[acima])]) * fator[acima] * base[acima] / base[k];
+      if (c !== document.activeElement) c.value = (auto/fator[k]).toFixed(2).replace('.', ',');
+      return auto;
+    });
+    investido = somaInvestido();
+    box.querySelector('.auto').hidden = !box.manual;
+    var devolvido = apostas.reduce(function(a,v,k){ return a + v*volta[k]; }, 0);
+    var resultados = apostas.map(function(v,k){ return v*base[k] + devolvido - investido; });
+    lucro = Math.min.apply(null, resultados);
+    var html = '<p class="' + (lucro >= 0 ? 'ok">' : 'no">') + (box.manual ? 'Resultado: ' + brl(lucro) : (lucro >= 0 ? 'Lucro garantido: ' : t === 'capturar' ? 'Custo para capturar: ' : 'Prejuízo: ') + brl(Math.abs(lucro))) + '</p>';
+    if (t === 'extrair') html += '<p>Aproveitamento da freebet: ' + (apostas[0] > 0 ? lucro/apostas[0]*100 : 0).toFixed(1).replace('.', ',') + '%</p>';
+    if (!box.manual) html += '<p>Retorno bruto: <b>' + brl(lucro + investido) + '</b></p>';
     filled.forEach(function(el, k){
       var n = inputs.indexOf(el) + 1;
       var casa = box.querySelectorAll('.casa')[n-1].value.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;');
       var nome = k === 0 && t === 'extrair' ? 'Freebet na odd ' : 'Apostar na odd ';
-      html += '<p>' + nome + n + (casa ? ' (' + casa + ')' : '') + ': <b>' + brl(apostas[k]) + '</b></p>';
+      html += '<p>' + nome + String(odds[k]).replace('.', ',') + (casa ? ' (' + casa + ')' : '') + ': <b>' + dinheiro(apostas[k],k) + '</b> | se ganhar: ' + brl(resultados[k]) + '</p>';
     });
     if (t !== 'normal' && t !== 'duplo') html += '<p>Dinheiro seu investido: <b>' + brl(investido) + '</b></p>';
-    if (t === 'duplo') html += '<p class="ok">Se der o duplo green: lucro de ' + brl(lucro + total + lucro) + '</p>';
+    if (t === 'duplo' && !box.manual) html += '<p class="ok">Se der o duplo green: lucro de ' + brl(lucro + investido + lucro) + '</p>';
     res.innerHTML = html;
     box.dados = {tipo: tipo.options[tipo.selectedIndex].text, total: investido, odds: odds, lucro: Math.round(lucro*100)/100,
       pernas: filled.map(function(el, k){
-        return {casa: box.querySelectorAll('.casa')[inputs.indexOf(el)].value.trim() || 'Casa não informada', odd: odds[k], valor: apostas[k]};
+        return {casa: box.querySelectorAll('.casa')[inputs.indexOf(el)].value.trim() || 'Casa não informada', odd: odds[k], valor: apostas[k], usd: fator[k] === 1 ? 0 : apostas[k]/fator[k]};
       })};
   }
-  var rotulos = {normal:'Valor total (R$)', duplo:'Valor total (R$)', superodd:'Valor na superodd, odd 1 (R$)', capturar:'Aposta para ganhar a freebet, odd 1 (R$)', extrair:'Valor da freebet, odd 1 (R$)'};
-  tipo.addEventListener('change', function(){
-    box.querySelector('.rotulo').textContent = rotulos[tipo.value];
-    calc();
+  var todosValores = box.querySelectorAll('.valor');
+  function automatico(){
+    Array.prototype.forEach.call(todosValores, function(c){ c.removeAttribute('data-d'); });
+    box.manual = false;
+  }
+  Array.prototype.forEach.call(todosValores, function(c, i){
+    c.addEventListener('input', function(){
+      Array.prototype.slice.call(todosValores, i + 1).forEach(function(abaixo){ abaixo.removeAttribute('data-d'); });
+      if (c.value.trim() === '') c.removeAttribute('data-d'); else c.setAttribute('data-d', '1');
+    });
   });
+  tipo.addEventListener('change', calc);
+  box.querySelector('.auto').onclick = function(){
+    var primeiro = box.querySelector('.valor[data-d]');
+    Array.prototype.forEach.call(todosValores, function(c){ if (c !== primeiro) c.removeAttribute('data-d'); });
+    calc();
+  };
   box.addEventListener('input', calc);
+  Array.prototype.forEach.call(box.querySelectorAll('.moeda'), function(b, i){
+    b.onclick = function(){
+      var usd = b.getAttribute('data-m') !== 'USD';
+      var aviso = box.querySelector('.cotacao');
+      if (usd && !box.cotacao) { aviso.textContent = 'Cotação do dólar indisponível. Tente de novo em instantes.'; buscarCotacao(); return; }
+      var campo = box.querySelectorAll('.valor')[i], v = num(campo);
+      if (campo.getAttribute('data-d') && v > 0) campo.value = (usd ? v/box.cotacao : v*box.cotacao).toFixed(2).replace('.', ',');
+      b.setAttribute('data-m', usd ? 'USD' : 'BRL');
+      b.textContent = usd ? 'US$' : 'R$';
+      calc();
+    };
+  });
+  function buscarCotacao(){
+    var aviso = box.querySelector('.cotacao');
+    function ler(url, pegar){
+      return fetch(url).then(function(r){ if (!r.ok) throw new Error(); return r.json(); }).then(function(d){
+        var v = Number(pegar(d));
+        if (!(v > 0)) throw new Error();
+        return v;
+      });
+    }
+    ler('https://economia.awesomeapi.com.br/json/last/USD-BRL', function(d){ return d.USDBRL.bid; })
+      .catch(function(){ return ler('https://open.er-api.com/v6/latest/USD', function(d){ return d.rates.BRL; }); })
+      .then(function(v){
+        box.cotacao = v;
+        aviso.textContent = 'US$ 1 = R$ ' + v.toFixed(4).replace('.', ',') + ' (consultado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) + ')';
+        calc();
+      })
+      .catch(function(){ aviso.textContent = box.cotacao ? aviso.textContent : 'Não foi possível buscar a cotação do dólar.'; });
+  }
+  buscarCotacao();
+  setInterval(buscarCotacao, 300000);
+  Array.prototype.forEach.call(box.querySelectorAll('.liga'), function(b){
+    b.onclick = function(){
+      var campos = box.querySelectorAll('.p-' + b.getAttribute('data-x'));
+      var ligar = campos[0].hidden;
+      Array.prototype.forEach.call(campos, function(c){ c.hidden = !ligar; });
+      b.setAttribute('aria-pressed', String(ligar));
+      b.style.background = ligar ? '#d9f2df' : '#fff';
+      calc();
+    };
+  });
   calc();
 
   var CHAVE = 'surebets-v1';
@@ -240,7 +389,7 @@
       item.appendChild(el('p', (s.tipo || 'Surebet').replace('Surebet normal', 'Surebet')));
       item.appendChild(el('p', 'Total ' + brl(s.total) + ' | Odds ' + s.odds.join(' / ')));
       (s.pernas || []).forEach(function(x){
-        item.appendChild(el('p', x.casa + ': ' + brl(x.valor) + ' na odd ' + x.odd));
+        item.appendChild(el('p', x.casa + ': ' + (x.usd ? 'US$ ' + x.usd.toFixed(2).replace('.', ',') + ' (' + brl(x.valor) + ')' : brl(x.valor)) + ' na odd ' + x.odd));
       });
       var rot = el('label', 'Resultado real (R$, use - para prejuízo)');
       var inp = document.createElement('input');
@@ -315,6 +464,28 @@
     campo.addEventListener('input', function(){ mostrar(false); });
     campo.addEventListener('blur', function(){ setTimeout(function(){ if (!caixa.contains(document.activeElement)) caixa.hidden = true; }, 200); });
   });
+})();
+</script>
+<script>
+(function(){
+  var box = document.getElementById('sbcalc'), grade = box.querySelector('.odds');
+  var linha = Array.prototype.slice.call(grade.children, 8, 12);
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'terceira';
+  b.style.cssText = 'display:block;width:100%;margin-bottom:6px;padding:5px;border:1px dashed #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer';
+  grade.parentNode.insertBefore(b, grade.nextSibling);
+  function mostrar(ver){
+    linha.forEach(function(e){ e.hidden = !ver; });
+    if (!ver) {
+      var i = [box.querySelectorAll('.odd')[2], box.querySelectorAll('.valor')[2], box.querySelectorAll('.casa')[2]];
+      i.forEach(function(c){ c.value = ''; c.removeAttribute('data-d'); });
+    }
+    b.textContent = ver ? '− Esconder odd' : '+ Adicionar odd';
+    box.dispatchEvent(new Event('input'));
+  }
+  b.onclick = function(){ mostrar(linha[0].hidden); };
+  mostrar(false);
 })();
 </script>
 </div>
