@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de surebet</title>
+<!-- Calculadora de surebet: cole todo este bloco no seu blog -->
+<div id="sbcalc">
+<style>
+#sbcalc{box-sizing:border-box;max-width:480px;margin:24px auto;padding:20px;border:2px solid #14532d;border-radius:8px;background:#fff;color:#1a1a1a;font:16px/1.4 system-ui,sans-serif}
+#sbcalc *{box-sizing:border-box}
+#sbcalc h3{margin:0 0 16px;color:#14532d;font-size:22px}
+#sbcalc label{display:block;margin-bottom:12px;font-size:14px;color:#1a1a1a}
+#sbcalc input{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #888;border-radius:4px;background:#fffbe6;color:#1a1a1a;font-size:16px}
+#sbcalc .odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#sbcalc .res{margin-top:8px;padding-top:12px;border-top:1px solid #ccc}
+#sbcalc .res p{margin:6px 0}
+#sbcalc .ok{color:#14532d;font-weight:700}
+#sbcalc .no{color:#a11;font-weight:700}
+#sbcalc small{display:block;margin-top:12px;color:#555}
+</style>
+<h3>Calculadora de surebet</h3>
+<label>&#128269; Pesquisar jogos de hoje<input class="busca" type="search" placeholder="Digite o nome do time"></label>
+<div class="jogos" style="max-height:180px;overflow:auto;margin-bottom:8px">Carregando jogos…</div>
+<p class="jogo" style="font-weight:700"></p>
+<script>
+(function(){
+  var box = document.getElementById('sbcalc');
+  var busca = box.querySelector('.busca'), lista = box.querySelector('.jogos');
+  var jogos = [];
+  var d = new Date();
+  var dia = '' + d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2);
+  function limpo(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+  function mostrar(){
+    var q = limpo(busca.value.trim());
+    var achados = jogos.filter(function(j){ return limpo(j).indexOf(q) > -1; });
+    lista.textContent = achados.length ? '' : 'Nenhum jogo encontrado.';
+    achados.forEach(function(j){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = j;
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer';
+      b.onclick = function(){ box.querySelector('.jogo').textContent = 'Jogo escolhido: ' + j; };
+      lista.appendChild(b);
+    });
+  }
+  fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?limit=500&dates=' + dia)
+    .then(function(r){ if (!r.ok) throw new Error(); return r.json(); })
+    .then(function(data){
+      jogos = (data.events || []).map(function(e){
+        var hora = new Date(e.date).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+        return hora + ' - ' + e.name;
+      });
+      busca.addEventListener('input', mostrar);
+      mostrar();
+    })
+    .catch(function(){
+      lista.innerHTML = '<a href="https://www.google.com/search?q=jogos+de+futebol+hoje" target="_blank" rel="noopener">Não foi possível carregar. Ver jogos de hoje no Google</a>';
+    });
+})();
+</script>
+<label>Valor total (R$)<input class="total" type="text" inputmode="decimal" value="1000"></label>
+<div class="odds">
+<label>Odd 1<input class="odd" type="text" inputmode="decimal" value="2,10"></label>
+<label>Odd 2<input class="odd" type="text" inputmode="decimal" value="2,05"></label>
+<label>Odd 3 (opcional)<input class="odd" type="text" inputmode="decimal"></label>
+</div>
+<div class="res" aria-live="polite"></div>
+<button type="button" class="salvar" style="width:100%;padding:12px;margin-top:8px;border:0;border-radius:4px;background:#14532d;color:#fff;font-size:16px;cursor:pointer">Salvar surebet</button>
+<p class="aviso" aria-live="polite"></p>
+<h3 style="margin-top:16px">Meu mês</h3>
+<label>Mês<input class="mes" type="month"></label>
+<p class="saldo" style="font-weight:700"></p>
+<div class="hist"></div>
+<small>Confira as odds e as regras de cada casa antes de apostar. Apostas anuladas ou limitadas podem causar prejuízo. Proibido para menores de 18 anos.</small>
+<script>
+(function(){
+  var box = document.getElementById('sbcalc');
+  var res = box.querySelector('.res');
+  function num(el){
+    var t = el.value.trim();
+    if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.');
+    return t === '' ? NaN : Number(t);
+  }
+  function brl(v){ return v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'}); }
+  function calc(){
+    box.dados = null;
+    var total = num(box.querySelector('.total'));
+    var inputs = Array.prototype.slice.call(box.querySelectorAll('.odd'));
+    var filled = inputs.filter(function(i){ return i.value.trim() !== ''; });
+    var odds = filled.map(num);
+    if (!(total > 0) || odds.length < 2 || !odds.every(function(o){ return o > 1 && isFinite(o); })) {
+      res.innerHTML = '<p>Preencha o valor total e pelo menos duas odds maiores que 1.</p>';
+      return;
+    }
+    var soma = odds.reduce(function(s,o){ return s + 1/o; }, 0);
+    var lucro = total/soma - total;
+    var html = soma < 1
+      ? '<p class="ok">É surebet: lucro de ' + brl(lucro) + ' (' + ((1/soma-1)*100).toFixed(2).replace('.', ',') + '%)</p>'
+      : '<p class="no">Não é surebet: prejuízo de ' + brl(-lucro) + '</p>';
+    filled.forEach(function(el, k){
+      html += '<p>Apostar na odd ' + (inputs.indexOf(el)+1) + ': <b>' + brl(total/odds[k]/soma) + '</b></p>';
+    });
+    res.innerHTML = html;
+    box.dados = {total: total, odds: odds, lucro: Math.round(lucro*100)/100};
+  }
+  box.addEventListener('input', calc);
+  calc();
+
+  var CHAVE = 'surebets-v1';
+  var mes = box.querySelector('.mes'), hist = box.querySelector('.hist');
+  var saldo = box.querySelector('.saldo'), aviso = box.querySelector('.aviso');
+  var lista = [], podeSalvar = true;
+  try { lista = JSON.parse(localStorage.getItem(CHAVE) || '[]'); }
+  catch (e) { podeSalvar = false; aviso.textContent = 'Este navegador não permitiu ler o histórico.'; }
+  function hoje(){
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
+  }
+  function gravar(){
+    if (!podeSalvar) return false;
+    try { localStorage.setItem(CHAVE, JSON.stringify(lista)); return true; }
+    catch (e) { aviso.textContent = 'Não foi possível salvar neste navegador.'; return false; }
+  }
+  function el(tag, texto){ var e = document.createElement(tag); e.textContent = texto; return e; }
+  function desenhar(){
+    var doMes = lista.filter(function(s){ return s.data.slice(0,7) === mes.value; });
+    var soma = doMes.reduce(function(t,s){ return t + s.lucro; }, 0);
+    saldo.textContent = (soma < 0 ? 'Prejuízo no mês: ' : 'Lucro no mês: ') + brl(Math.abs(soma)) + ' (' + doMes.length + ' salvas)';
+    saldo.className = 'saldo ' + (soma < 0 ? 'no' : 'ok');
+    hist.textContent = '';
+    doMes.sort(function(a,b){ return b.data.localeCompare(a.data); });
+    var diaAtual = '';
+    doMes.forEach(function(s){
+      if (s.data !== diaAtual) {
+        diaAtual = s.data;
+        var doDia = doMes.filter(function(x){ return x.data === diaAtual; });
+        var totalDia = doDia.reduce(function(t,x){ return t + x.lucro; }, 0);
+        var titulo = el('p', 'Dia ' + diaAtual.split('-').reverse().join('/') + ': ' + (totalDia < 0 ? 'prejuízo de ' : 'lucro de ') + brl(Math.abs(totalDia)) + ' (' + doDia.length + ')');
+        titulo.className = totalDia < 0 ? 'no' : 'ok';
+        titulo.style.cssText = 'margin-top:14px;padding:8px;background:#f1f1f1';
+        hist.appendChild(titulo);
+      }
+      var item = el('div', '');
+      item.style.cssText = 'border-top:1px solid #ccc;padding:10px 0';
+      item.appendChild(el('p', s.jogo));
+      item.appendChild(el('p', 'Total ' + brl(s.total) + ' | Odds ' + s.odds.join(' / ')));
+      var rot = el('label', 'Resultado real (R$, use - para prejuízo)');
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.value = s.lucro.toFixed(2).replace('.', ',');
+      inp.onchange = function(){
+        var v = num(inp);
+        if (isFinite(v)) { s.lucro = v; gravar(); }
+        desenhar();
+      };
+      rot.appendChild(inp);
+      item.appendChild(rot);
+      var del = el('button', 'Excluir');
+      del.type = 'button';
+      del.style.cssText = 'padding:6px 12px;border:1px solid #a11;border-radius:4px;background:#fff;color:#a11;cursor:pointer';
+      del.onclick = function(){
+        if (!window.confirm('Excluir esta surebet?')) return;
+        lista.splice(lista.indexOf(s), 1);
+        gravar();
+        desenhar();
+      };
+      item.appendChild(del);
+      hist.appendChild(item);
+    });
+  }
+  box.querySelector('.salvar').onclick = function(){
+    if (!box.dados) { aviso.textContent = 'Preencha o valor e as odds antes de salvar.'; return; }
+    var d = box.dados;
+    lista.push({data: hoje(), jogo: box.querySelector('.jogo').textContent.replace('Jogo escolhido: ', '') || 'Sem jogo',
+      total: d.total, odds: d.odds, lucro: d.lucro});
+    if (gravar()) { aviso.textContent = 'Surebet salva.'; mes.value = hoje().slice(0,7); }
+    else lista.pop();
+    desenhar();
+  };
+  mes.value = hoje().slice(0,7);
+  mes.onchange = desenhar;
+  desenhar();
+})();
+</script>
+</div>
