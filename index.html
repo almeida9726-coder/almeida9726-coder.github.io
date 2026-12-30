@@ -47,7 +47,7 @@
 <h3>Mês</h3>
 <label><input class="mes" type="month" aria-label="Mês"></label>
 <p class="saldo" aria-live="polite"></p>
-<div class="lembretes" style="max-height:110px;overflow:auto;font-size:12px;margin-bottom:8px"></div>
+<div class="lembretes" style="max-height:120px;overflow:auto;font-size:12px;margin-bottom:8px;padding:6px 8px;border:1px solid #14532d;border-radius:4px;background:#f0f8f2"></div>
 <div class="hist"></div>
 </aside>
 <div class="main">
@@ -463,31 +463,48 @@
   function lembretes(){
     var quadro = box.querySelector('.lembretes'), agora = Date.now(), vistos = {};
     var proximos = lista.filter(function(s){
-      var chave = s.quando + s.jogo;
-      if (!(s.quando > agora - 7200000) || finalizada(s) || vistos[chave]) return false;
+      var chave = horario(s) + s.jogo;
+      if (!(horario(s) > agora - 14400000) || finalizada(s) || vistos[chave]) return false;
       vistos[chave] = true;
       return true;
-    }).sort(function(a,b){ return a.quando - b.quando; });
+    }).sort(function(a,b){ return horario(a) - horario(b); });
     quadro.textContent = '';
-    if (!proximos.length) return;
     quadro.appendChild(el('b', '⏰ Próximos jogos'));
+    if (!proximos.length) quadro.appendChild(el('p', 'Nenhum jogo a começar. Escolha o jogo na lupa antes de salvar.'));
     proximos.forEach(function(s){
-      var min = Math.ceil((s.quando - agora) / 60000);
+      var min = Math.ceil((horario(s) - agora) / 60000);
       var falta = min <= 0 ? 'já começou' : 'começa em ' + (min >= 1440 ? Math.floor(min/1440) + 'd ' : '') + (min >= 60 ? Math.floor(min%1440/60) + 'h ' : '') + (min%60) + 'min';
-      var p = el('p', falta + ' · ' + s.jogo);
+      var p = el('p', times(s.jogo) + ' · ' + falta);
       p.style.margin = '3px 0';
       if (min > 0 && min <= 30) p.className = 'no';
       quadro.appendChild(p);
     });
   }
   setInterval(lembretes, 30000);
+  function times(jogo){
+    var partes = String(jogo).split(' - ');
+    return partes.length >= 3 && /^\d\d\/\d\d/.test(partes[0]) ? partes.slice(2).join(' - ') : jogo;
+  }
+  function horario(s){
+    if (s.quando > 0) return s.quando;
+    var m = /^(\d\d)\/(\d\d) (\d\d):(\d\d) - /.exec(s.jogo);
+    if (!m) return 0;
+    var ano = Number(s.data.slice(0,4)) + (Number(m[2]) < Number(s.data.slice(5,7)) ? 1 : 0);
+    return new Date(ano, m[2] - 1, m[1], m[3], m[4]).getTime();
+  }
   function finalizada(s){
     if (typeof s.final === 'boolean') return s.final;
-    return s.quando > 0 && Date.now() > s.quando + 4 * 3600000;
+    var q = horario(s);
+    var horas = /futebol americano|NFL/.test(s.jogo) ? 4 : /NBA|WNBA|basquete/.test(s.jogo) ? 3 : 2.5;
+    return q > 0 && Date.now() > q + horas * 3600000;
   }
+  var assinatura = '';
+  function estado(){ return lista.map(function(s){ return finalizada(s) ? '1' : '0'; }).join(''); }
+  setInterval(function(){ if (painel.hidden && estado() !== assinatura) desenhar(); }, 30000);
   var secaoAberta = [true, false];
   function desenhar(){
     lembretes();
+    assinatura = estado();
     painel.textContent = '';
     painel.hidden = true;
     principal.hidden = false;
@@ -527,8 +544,16 @@
       }
       var item = document.createElement('details');
       
-      var curto = s.jogo.length > 28 ? s.jogo.slice(0,28) + '…' : s.jogo;
-      item.appendChild(el('summary', s.data.slice(8) + '/' + s.data.slice(5,7) + ' · ' + brl(s.lucro) + ' · ' + curto));
+      var resumo0 = el('summary', '');
+      var nomes = el('span', times(s.jogo));
+      nomes.style.cssText = 'font-weight:700;font-size:13px;color:#1d4ed8';
+      resumo0.appendChild(nomes);
+      var q = horario(s);
+      var quandoTxt = q ? new Date(q).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : s.data.slice(8) + '/' + s.data.slice(5,7);
+      var info = el('span', quandoTxt + ' · ' + brl(s.lucro));
+      info.style.cssText = 'display:block;margin-left:14px;color:#555';
+      resumo0.appendChild(info);
+      item.appendChild(resumo0);
       item.appendChild(el('p', s.jogo));
       item.appendChild(el('p', estrategia(s) + (s.pa ? ' | PA: ' + s.pa : '')));
       item.appendChild(el('p', 'Total ' + brl(s.total) + ' | Odds ' + s.odds.join(' / ')));
@@ -562,8 +587,8 @@
       var resumo = item.firstChild;
       (s.pernas || []).forEach(function(x){
         if (x.casa === 'Casa não informada') return;
-        resumo.appendChild(document.createTextNode(' · '));
-        resumo.appendChild(marca(x.casa));
+        info.appendChild(document.createTextNode(' · '));
+        info.appendChild(marca(x.casa));
       });
       resumo.onclick = function(e){
         e.preventDefault();
@@ -602,7 +627,7 @@
       aviso.textContent = 'Preencha a casa de aposta de cada odd antes de salvar.';
       return;
     }
-    lista.push({quando: box.querySelector('.jogo').textContent ? Number(box.querySelector('.jogo').getAttribute('data-quando')) : 0, data: hoje(), jogo: box.querySelector('.jogo').textContent || 'Sem jogo',
+    lista.push({quando: box.querySelector('.jogo').textContent ? Number(box.querySelector('.jogo').getAttribute('data-quando')) : 0, data: hoje(), jogo: box.querySelector('.jogo').textContent || box.querySelector('.busca').value.trim() || 'Sem jogo',
       tipo: d.tipo, pa: d.pa, total: d.total, odds: d.odds, pernas: d.pernas, lucro: d.lucro});
     if (gravar()) { grupoAberto = 'false|' + d.tipo; secaoAberta[0] = true; aviso.textContent = 'Surebet salva.'; mes.value = hoje().slice(0,7); }
     else lista.pop();
