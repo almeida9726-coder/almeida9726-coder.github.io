@@ -40,11 +40,14 @@
 #sbcalc [hidden]{display:none!important}
 #sbcalc .odds{align-items:start}
 #sbcalc .odds{grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr) minmax(0,.9fr)}
+#sbcalc .hist{height:260px;max-height:260px;overflow:auto}
+#sbcalc .hist details details{margin-left:8px}
 </style>
 <aside class="lado">
 <h3>Mês</h3>
 <label><input class="mes" type="month" aria-label="Mês"></label>
 <p class="saldo" aria-live="polite"></p>
+<div class="lembretes" style="max-height:110px;overflow:auto;font-size:12px;margin-bottom:8px"></div>
 <div class="hist"></div>
 </aside>
 <div class="main">
@@ -89,6 +92,7 @@
       b.style.cssText = 'display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer';
       b.onclick = function(){
         escolhido.textContent = j.texto;
+        escolhido.setAttribute('data-quando', j.quando);
         busca.value = j.texto;
         busca.title = j.texto;
         lista.hidden = true;
@@ -145,23 +149,30 @@
 <option value="capturar">Capturar freebet</option>
 <option value="extrair">Extrair freebet</option>
 </select></label>
+<label class="pa" hidden>Pagamento antecipado (PA) em<select class="lado-pa">
+<option value="0">Primeira odd</option>
+<option value="1">Segunda odd</option>
+<option value="2">Terceira odd</option>
+<option value="ambos">Dois lados (primeira e última)</option>
+<option value="nao">Sem PA</option>
+</select></label>
 <div class="odds">
 <label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
-<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 1" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 1" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 1" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 1" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 1" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 1" style="margin-top:2px;width:46px;padding:0;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
 <label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
 <div style="grid-column:1/-1;display:flex;gap:6px">
 <input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 1" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
 <input class="p-au" type="text" inputmode="decimal" placeholder="Aumento %" aria-label="Aumento % na odd 1" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
 </div>
 <label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
-<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 2" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 2" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 2" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 2" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 2" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 2" style="margin-top:2px;width:46px;padding:0;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
 <label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
 <div style="grid-column:1/-1;display:flex;gap:6px">
 <input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 2" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
 <input class="p-au" type="text" inputmode="decimal" placeholder="Aumento %" aria-label="Aumento % na odd 2" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
 </div>
 <label>Odd<input class="odd" type="text" inputmode="decimal" placeholder="0,00"></label>
-<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 3" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 3" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 3" style="margin-top:2px;width:42px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
+<div style="margin-bottom:6px;font-size:12px">Valor<div style="display:flex;gap:4px"><input class="valor" type="text" inputmode="decimal" placeholder="0,00" aria-label="Valor 3" style="flex:1;min-width:0"><input class="p-com" type="text" inputmode="decimal" placeholder="Com.%" aria-label="Comissão % da odd 3" hidden style="width:58px;flex:none"><button type="button" class="moeda" data-m="BRL" aria-label="Trocar moeda do valor 3" style="margin-top:2px;width:46px;padding:0;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">R$</button></div></div>
 <label>Casa<input class="casa" type="text" autocomplete="off" placeholder="Nome da casa"></label>
 <div style="grid-column:1/-1;display:flex;gap:6px">
 <input class="p-cb" type="text" inputmode="decimal" placeholder="Cashback %" aria-label="Cashback % na odd 3" hidden style="min-width:0;margin-bottom:6px;padding:3px 6px!important;font-size:12px!important">
@@ -173,7 +184,7 @@
 <button type="button" class="liga" data-x="cb" aria-pressed="false" style="flex:1;padding:5px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">+ Cashback</button>
 <button type="button" class="liga" data-x="au" aria-pressed="false" style="flex:1;padding:5px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer">+ Aumento</button>
 </div>
-<p class="cotacao" style="margin:0 0 6px;font-size:11px">Buscando cotação do dólar…</p>
+<p class="cotacao" style="margin:0 0 6px;font-size:11px">Buscando cotação do USDT (dólar)…</p>
 <datalist id="sb-casas">
 <option value="jogada7"></option>
 <option value="1win"></option>
@@ -246,7 +257,7 @@
     box.manual = digitados.length > 1;
     var ref = digitados[0], posRef = inputs.indexOf(filled[ref]);
     var taxa = trocas[posRef].getAttribute('data-m') === 'USD' ? box.cotacao : 1;
-    if (!(taxa > 0)) { res.innerHTML = '<p>Sem cotação do dólar no momento. Volte o valor para R$.</p>'; return; }
+    if (!(taxa > 0)) { res.innerHTML = '<p>Sem cotação do USDT (dólar) no momento. Volte o valor para R$.</p>'; return; }
     var valorRef = num(todos[posRef]) * taxa;
     var apostas = base.map(function(v){ return valorRef*base[ref]/v; });
     function somaInvestido(){ return apostas.reduce(function(a,v,k){ return t === 'extrair' && k === 0 ? a : a + v; }, 0); }
@@ -254,8 +265,8 @@
     var campos = box.querySelectorAll('.valor');
     var moedas = box.querySelectorAll('.moeda');
     var fator = filled.map(function(el){ return moedas[inputs.indexOf(el)].getAttribute('data-m') === 'USD' ? box.cotacao : 1; });
-    if (fator.some(function(f){ return !(f > 0); })) { res.innerHTML = '<p>Sem cotação do dólar no momento. Volte o valor para R$.</p>'; return; }
-    function dinheiro(v,k){ return fator[k] === 1 ? brl(v) : 'US$ ' + (v/fator[k]).toFixed(2).replace('.', ',') + ' (' + brl(v) + ')'; }
+    if (fator.some(function(f){ return !(f > 0); })) { res.innerHTML = '<p>Sem cotação do USDT (dólar) no momento. Volte o valor para R$.</p>'; return; }
+    function dinheiro(v,k){ return fator[k] === 1 ? brl(v) : 'USDT ' + (v/fator[k]).toFixed(2).replace('.', ',') + ' (' + brl(v) + ')'; }
     apostas = apostas.map(function(auto,k){
       var c = campos[inputs.indexOf(filled[k])];
       if (c.getAttribute('data-d')) { var v = num(c); return v > 0 ? v*fator[k] : 0; }
@@ -279,9 +290,25 @@
       html += '<p>' + nome + String(odds[k]).replace('.', ',') + (casa ? ' (' + casa + ')' : '') + ': <b>' + dinheiro(apostas[k],k) + '</b> | se ganhar: ' + brl(resultados[k]) + '</p>';
     });
     if (t !== 'normal' && t !== 'duplo') html += '<p>Dinheiro seu investido: <b>' + brl(investido) + '</b></p>';
-    if (t === 'duplo' && !box.manual) html += '<p class="ok">Se der o duplo green: lucro de ' + brl(lucro + investido + lucro) + '</p>';
+    var pa = '';
+    box.querySelector('.pa').hidden = t !== 'duplo' && t !== 'superodd';
+    if (t === 'duplo' || t === 'superodd') {
+      var lado = box.querySelector('.lado-pa');
+      pa = lado.value === 'nao' ? '' : lado.options[lado.selectedIndex].text;
+      var comPa = lado.value === 'nao' ? [] : lado.value === 'ambos' ? [0, filled.length - 1] : [filled.indexOf(inputs[+lado.value])];
+      var pares = {};
+      comPa.forEach(function(k){
+        if (k < 0) return;
+        filled.forEach(function(el, j){
+          var par = Math.min(j,k) + '-' + Math.max(j,k);
+          if (j === k || pares[par]) return;
+          pares[par] = true;
+          html += '<p>Se o PA pagar na odd ' + String(odds[k]).replace('.', ',') + ' e vencer a odd ' + String(odds[j]).replace('.', ',') + ': <b>' + brl(resultados[k] + resultados[j] + investido) + '</b></p>';
+        });
+      });
+    }
     res.innerHTML = html;
-    box.dados = {tipo: tipo.options[tipo.selectedIndex].text, total: investido, odds: odds, lucro: Math.round(lucro*100)/100,
+    box.dados = {pa: pa, tipo: tipo.options[tipo.selectedIndex].text, total: investido, odds: odds, lucro: Math.round(lucro*100)/100,
       pernas: filled.map(function(el, k){
         return {casa: box.querySelectorAll('.casa')[inputs.indexOf(el)].value.trim() || 'Casa não informada', odd: odds[k], valor: apostas[k], usd: fator[k] === 1 ? 0 : apostas[k]/fator[k]};
       })};
@@ -297,7 +324,9 @@
       if (c.value.trim() === '') c.removeAttribute('data-d'); else c.setAttribute('data-d', '1');
     });
   });
-  tipo.addEventListener('change', calc);
+  tipo.addEventListener('change', function(){ box.querySelector('.pa').hidden = tipo.value !== 'duplo' && tipo.value !== 'superodd';
+    box.querySelector('.lado-pa').value = tipo.value === 'superodd' ? 'nao' : '0'; calc(); });
+  box.querySelector('.lado-pa').addEventListener('change', calc);
   box.querySelector('.auto').onclick = function(){
     var primeiro = box.querySelector('.valor[data-d]');
     Array.prototype.forEach.call(todosValores, function(c){ if (c !== primeiro) c.removeAttribute('data-d'); });
@@ -312,7 +341,7 @@
       var campo = box.querySelectorAll('.valor')[i], v = num(campo);
       if (campo.getAttribute('data-d') && v > 0) campo.value = (usd ? v/box.cotacao : v*box.cotacao).toFixed(2).replace('.', ',');
       b.setAttribute('data-m', usd ? 'USD' : 'BRL');
-      b.textContent = usd ? 'US$' : 'R$';
+      b.textContent = usd ? 'USDT' : 'R$';
       calc();
     };
   });
@@ -329,10 +358,10 @@
       .catch(function(){ return ler('https://open.er-api.com/v6/latest/USD', function(d){ return d.rates.BRL; }); })
       .then(function(v){
         box.cotacao = v;
-        aviso.textContent = 'US$ 1 = R$ ' + v.toFixed(4).replace('.', ',') + ' (consultado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) + ')';
+        aviso.textContent = '1 USDT = R$ ' + v.toFixed(4).replace('.', ',') + ' (consultado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) + ')';
         calc();
       })
-      .catch(function(){ aviso.textContent = box.cotacao ? aviso.textContent : 'Não foi possível buscar a cotação do dólar.'; });
+      .catch(function(){ aviso.textContent = box.cotacao ? aviso.textContent : 'Não foi possível buscar a cotação do USDT (dólar).'; });
   }
   buscarCotacao();
   setInterval(buscarCotacao, 300000);
@@ -351,7 +380,7 @@
   var CHAVE = 'surebets-v1';
   var mes = box.querySelector('.mes'), hist = box.querySelector('.hist');
   var saldo = box.querySelector('.saldo'), aviso = box.querySelector('.aviso');
-  var lista = [], podeSalvar = true, aberta = null;
+  var lista = [], podeSalvar = true, aberta = null, grupoAberto = '';
   try { lista = JSON.parse(localStorage.getItem(CHAVE) || '[]'); }
   catch (e) { podeSalvar = false; aviso.textContent = 'Este navegador não permitiu ler o histórico.'; }
   function hoje(){
@@ -364,32 +393,149 @@
     catch (e) { aviso.textContent = 'Não foi possível salvar neste navegador.'; return false; }
   }
   function el(tag, texto){ var e = document.createElement(tag); e.textContent = texto; return e; }
+  var principal = box.querySelector('.main');
+  var painel = document.createElement('div');
+  painel.className = 'detalhe';
+  painel.style.cssText = 'flex:3 1 300px;min-width:0';
+  painel.hidden = true;
+  principal.parentNode.insertBefore(painel, principal.nextSibling);
+  function marca(nome){
+    var cores = ['#1d4ed8','#b91c1c','#7e22ce','#c2410c','#0f766e','#be185d','#4d7c0f','#0369a1'];
+    var n = 0, t = String(nome).toLowerCase();
+    for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973;
+    var e = el('span', nome);
+    e.style.cssText = 'font-weight:700;color:' + cores[n % cores.length];
+    return e;
+  }
+  function formulario(s){
+    painel.textContent = '';
+    painel.appendChild(el('h3', 'Editar aposta'));
+    function campo(rotulo, valor){
+      var l = el('label', rotulo), c = document.createElement('input');
+      c.type = 'text';
+      c.value = valor;
+      l.appendChild(c);
+      painel.appendChild(l);
+      return c;
+    }
+    function virgula(v){ return Number(v).toFixed(2).replace('.', ','); }
+    var jogo = campo('Jogo', s.jogo);
+    var linhas = (s.pernas || []).map(function(x){
+      return {
+        casa: campo('Casa', x.casa),
+        odd: campo('Odd', String(x.odd).replace('.', ',')),
+        valor: campo(x.usd ? 'Valor (USDT)' : 'Valor (R$)', virgula(x.usd || x.valor))
+      };
+    });
+    var resultado = campo('Resultado real (R$, use - para prejuízo)', virgula(s.lucro));
+    var erro = el('p', '');
+    erro.className = 'no';
+    function botao(texto, acao){
+      var b = el('button', texto);
+      b.type = 'button';
+      b.style.cssText = 'margin-right:8px;padding:7px 12px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer';
+      b.onclick = acao;
+      painel.appendChild(b);
+    }
+    painel.appendChild(erro);
+    botao('Salvar alterações', function(){
+      var novas = linhas.map(function(l, i){
+        var antiga = s.pernas[i], v = num(l.valor), taxa = antiga.usd ? antiga.valor / antiga.usd : 1;
+        return {casa: l.casa.value.trim(), odd: num(l.odd), valor: v * taxa, usd: antiga.usd ? v : 0};
+      });
+      var r = num(resultado);
+      if (!isFinite(r) || novas.some(function(x){ return !x.casa || !(x.odd > 1) || !(x.valor >= 0); })) {
+        erro.textContent = 'Preencha todas as casas, odds maiores que 1, valores e o resultado.';
+        return;
+      }
+      s.jogo = jogo.value.trim() || 'Sem jogo';
+      s.lucro = r;
+      if (novas.length) {
+        s.pernas = novas;
+        s.odds = novas.map(function(x){ return x.odd; });
+        s.total = novas.reduce(function(t, x, i){ return s.tipo === 'Extrair freebet' && i === 0 ? t : t + x.valor; }, 0);
+      }
+      gravar();
+      desenhar();
+    });
+    botao('Cancelar', desenhar);
+  }
+  function lembretes(){
+    var quadro = box.querySelector('.lembretes'), agora = Date.now(), vistos = {};
+    var proximos = lista.filter(function(s){
+      var chave = s.quando + s.jogo;
+      if (!(s.quando > agora - 7200000) || finalizada(s) || vistos[chave]) return false;
+      vistos[chave] = true;
+      return true;
+    }).sort(function(a,b){ return a.quando - b.quando; });
+    quadro.textContent = '';
+    if (!proximos.length) return;
+    quadro.appendChild(el('b', '⏰ Próximos jogos'));
+    proximos.forEach(function(s){
+      var min = Math.ceil((s.quando - agora) / 60000);
+      var falta = min <= 0 ? 'já começou' : 'começa em ' + (min >= 1440 ? Math.floor(min/1440) + 'd ' : '') + (min >= 60 ? Math.floor(min%1440/60) + 'h ' : '') + (min%60) + 'min';
+      var p = el('p', falta + ' · ' + s.jogo);
+      p.style.margin = '3px 0';
+      if (min > 0 && min <= 30) p.className = 'no';
+      quadro.appendChild(p);
+    });
+  }
+  setInterval(lembretes, 30000);
+  function finalizada(s){
+    if (typeof s.final === 'boolean') return s.final;
+    return s.quando > 0 && Date.now() > s.quando + 4 * 3600000;
+  }
+  var secaoAberta = [true, false];
   function desenhar(){
+    lembretes();
+    painel.textContent = '';
+    painel.hidden = true;
+    principal.hidden = false;
     var doMes = lista.filter(function(s){ return s.data.slice(0,7) === mes.value; });
     var soma = doMes.reduce(function(t,s){ return t + s.lucro; }, 0);
     saldo.textContent = (soma < 0 ? 'Prejuízo no mês: ' : 'Lucro no mês: ') + brl(Math.abs(soma)) + ' (' + doMes.length + ' salvas)';
     saldo.className = 'saldo ' + (soma < 0 ? 'no' : 'ok');
     hist.textContent = '';
     doMes.sort(function(a,b){ return b.data.localeCompare(a.data); });
-    var diaAtual = '';
+    function estrategia(s){ return (s.tipo || 'Surebet').replace('Surebet normal', 'Surebet'); }
+    var grupos = {}, secoes = {};
+    [false, true].forEach(function(fim){
+      var daqui = doMes.filter(function(x){ return finalizada(x) === fim; });
+      var total = daqui.reduce(function(t,x){ return t + x.lucro; }, 0);
+      var sec = document.createElement('details');
+      sec.open = secaoAberta[fim ? 1 : 0];
+      var titulo = el('summary', (fim ? '✔ Finalizadas: ' : '⏳ Em aberto (previsto): ') + brl(total) + ' (' + daqui.length + ')');
+      titulo.style.fontWeight = '700';
+      titulo.onclick = function(){ secaoAberta[fim ? 1 : 0] = !sec.open; };
+      sec.appendChild(titulo);
+      hist.appendChild(sec);
+      secoes[fim] = sec;
+    });
     doMes.forEach(function(s){
-      if (s.data !== diaAtual) {
-        diaAtual = s.data;
-        var totalDia = doMes.reduce(function(t,x){ return x.data === diaAtual ? t + x.lucro : t; }, 0);
-        var titulo = el('p', 'Dia ' + diaAtual.slice(8) + ': ' + brl(totalDia));
-        titulo.className = totalDia < 0 ? 'no' : 'ok';
-        titulo.style.margin = '10px 0 4px';
-        hist.appendChild(titulo);
+      var fim = finalizada(s), nome = estrategia(s), chave = fim + '|' + nome;
+      if (!grupos[chave]) {
+        var daqui = doMes.filter(function(x){ return estrategia(x) === nome && finalizada(x) === fim; });
+        var total = daqui.reduce(function(t,x){ return t + x.lucro; }, 0);
+        var g = document.createElement('details');
+        g.open = chave === grupoAberto;
+        var titulo = el('summary', nome + ': ' + brl(total) + ' (' + daqui.length + ')');
+        titulo.className = total < 0 ? 'no' : 'ok';
+        titulo.onclick = (function(c, d){ return function(){ grupoAberto = d.open ? '' : c; }; })(chave, g);
+        g.appendChild(titulo);
+        secoes[fim].appendChild(g);
+        grupos[chave] = g;
       }
       var item = document.createElement('details');
-      item.open = s === aberta;
+      
       var curto = s.jogo.length > 28 ? s.jogo.slice(0,28) + '…' : s.jogo;
-      item.appendChild(el('summary', brl(s.lucro) + ' · ' + curto));
+      item.appendChild(el('summary', s.data.slice(8) + '/' + s.data.slice(5,7) + ' · ' + brl(s.lucro) + ' · ' + curto));
       item.appendChild(el('p', s.jogo));
-      item.appendChild(el('p', (s.tipo || 'Surebet').replace('Surebet normal', 'Surebet')));
+      item.appendChild(el('p', estrategia(s) + (s.pa ? ' | PA: ' + s.pa : '')));
       item.appendChild(el('p', 'Total ' + brl(s.total) + ' | Odds ' + s.odds.join(' / ')));
       (s.pernas || []).forEach(function(x){
-        item.appendChild(el('p', x.casa + ': ' + (x.usd ? 'US$ ' + x.usd.toFixed(2).replace('.', ',') + ' (' + brl(x.valor) + ')' : brl(x.valor)) + ' na odd ' + x.odd));
+        var linha = el('p', ': ' + (x.usd ? 'USDT ' + x.usd.toFixed(2).replace('.', ',') + ' (' + brl(x.valor) + ')' : brl(x.valor)) + ' na odd ' + x.odd);
+        linha.insertBefore(marca(x.casa), linha.firstChild);
+        item.appendChild(linha);
       });
       var rot = el('label', 'Resultado real (R$, use - para prejuízo)');
       var inp = document.createElement('input');
@@ -413,15 +559,52 @@
         desenhar();
       };
       item.appendChild(del);
-      hist.appendChild(item);
+      var resumo = item.firstChild;
+      (s.pernas || []).forEach(function(x){
+        if (x.casa === 'Casa não informada') return;
+        resumo.appendChild(document.createTextNode(' · '));
+        resumo.appendChild(marca(x.casa));
+      });
+      resumo.onclick = function(e){
+        e.preventDefault();
+        aberta = s;
+        desenhar();
+        painel.scrollIntoView({block: 'nearest'});
+      };
+      grupos[chave].appendChild(item);
+      if (s === aberta) {
+        var voltar = el('button', '← Voltar à calculadora');
+        voltar.type = 'button';
+        voltar.style.cssText = 'margin-bottom:10px;padding:7px 12px;border:1px solid #14532d;border-radius:4px;background:#14532d;color:#fff;cursor:pointer';
+        voltar.onclick = function(){ aberta = null; desenhar(); };
+        painel.appendChild(voltar);
+        painel.appendChild(el('h3', 'Detalhes da aposta'));
+        while (resumo.nextSibling) painel.appendChild(resumo.nextSibling);
+        var editar = el('button', 'Editar aposta');
+        editar.type = 'button';
+        editar.style.cssText = 'margin-left:8px;padding:6px 12px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer';
+        editar.onclick = function(){ formulario(s); };
+        painel.appendChild(editar);
+        var fechar = el('button', fim ? 'Reabrir aposta' : 'Finalizar aposta');
+        fechar.type = 'button';
+        fechar.style.cssText = 'margin-left:8px;padding:6px 12px;border:1px solid #14532d;border-radius:4px;background:#14532d;color:#fff;cursor:pointer';
+        fechar.onclick = function(){ s.final = !fim; gravar(); aberta = null; desenhar(); };
+        painel.appendChild(fechar);
+        painel.hidden = false;
+        principal.hidden = true;
+      }
     });
   }
   box.querySelector('.salvar').onclick = function(){
     if (!box.dados) { aviso.textContent = 'Preencha o valor e as odds antes de salvar.'; return; }
     var d = box.dados;
-    lista.push({data: hoje(), jogo: box.querySelector('.jogo').textContent || 'Sem jogo',
-      tipo: d.tipo, total: d.total, odds: d.odds, pernas: d.pernas, lucro: d.lucro});
-    if (gravar()) { aviso.textContent = 'Surebet salva.'; mes.value = hoje().slice(0,7); }
+    if (d.pernas.some(function(x){ return x.casa === 'Casa não informada'; })) {
+      aviso.textContent = 'Preencha a casa de aposta de cada odd antes de salvar.';
+      return;
+    }
+    lista.push({quando: box.querySelector('.jogo').textContent ? Number(box.querySelector('.jogo').getAttribute('data-quando')) : 0, data: hoje(), jogo: box.querySelector('.jogo').textContent || 'Sem jogo',
+      tipo: d.tipo, pa: d.pa, total: d.total, odds: d.odds, pernas: d.pernas, lucro: d.lucro});
+    if (gravar()) { grupoAberto = 'false|' + d.tipo; secaoAberta[0] = true; aviso.textContent = 'Surebet salva.'; mes.value = hoje().slice(0,7); }
     else lista.pop();
     desenhar();
   };
