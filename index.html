@@ -42,11 +42,17 @@
 #sbcalc .odds{grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr) minmax(0,.9fr)}
 #sbcalc .hist{height:260px;max-height:260px;overflow:auto}
 #sbcalc .hist details details{margin-left:8px}
+#sbcalc .balanco button{margin:4px 4px 4px 0;padding:5px 8px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer;font-size:12px}
 </style>
 <aside class="lado">
 <h3>Mês</h3>
 <label><input class="mes" type="month" aria-label="Mês"></label>
+<p class="saldo-dia" aria-live="polite" style="font-size:20px;margin:0"></p>
 <p class="saldo" aria-live="polite"></p>
+<details class="balanco" style="margin-bottom:8px"><summary>Balanço do mês, dia a dia</summary><div class="dias" style="max-height:160px;overflow:auto;font-size:12px"></div>
+<button type="button" class="csv">Baixar planilha do mês</button>
+<button type="button" class="backup">Fazer backup</button>
+<label>Restaurar backup<input class="restaurar" type="file" accept=".json,application/json"></label></details>
 <div class="lembretes" style="max-height:120px;overflow:auto;font-size:12px;margin-bottom:8px;padding:6px 8px;border:1px solid #14532d;border-radius:4px;background:#f0f8f2"></div>
 <div class="hist"></div>
 </aside>
@@ -76,6 +82,20 @@
     if (t.length === 2) return t[1] + ' x ' + t[0];
     return String(nome).replace(/ (vs\.?|v) /, ' x ');
   }
+  function icones(e){
+    var times = ((e.competitions || [])[0] || {}).competitors || [];
+    return times.slice().sort(function(a,b){ return (a.homeAway === 'home' ? 0 : 1) - (b.homeAway === 'home' ? 0 : 1); })
+      .map(function(c){ return (c.team && c.team.logo) || ''; })
+      .filter(function(u){ return u.indexOf('https://') === 0; });
+  }
+  function noCampo(urls){
+    busca.style.backgroundImage = urls.map(function(u){ return 'url("' + u.replace(/"/g, '%22') + '")'; }).join(',');
+    busca.style.backgroundRepeat = 'no-repeat';
+    busca.style.backgroundSize = '18px 18px';
+    busca.style.backgroundPosition = urls.map(function(u, i){ return (6 + i * 22) + 'px center'; }).join(',');
+    if (urls.length) busca.style.setProperty('padding-left', (10 + urls.length * 22) + 'px', 'important');
+    else busca.style.removeProperty('padding-left');
+  }
   function mostrar(){
     var palavras = limpo(busca.value).split(/\s+/).filter(Boolean);
     lista.hidden = !palavras.length;
@@ -88,11 +108,24 @@
     achados.slice(0, 100).forEach(function(j){
       var b = document.createElement('button');
       b.type = 'button';
-      b.textContent = j.texto;
+      (j.icones || []).forEach(function(u){
+        var img = document.createElement('img');
+        img.src = u;
+        img.alt = '';
+        img.width = 20;
+        img.height = 20;
+        img.loading = 'lazy';
+        img.style.cssText = 'vertical-align:middle;margin-right:4px;object-fit:contain';
+        img.onerror = function(){ img.remove(); };
+        b.appendChild(img);
+      });
+      b.appendChild(document.createTextNode(' ' + j.texto));
       b.style.cssText = 'display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer';
       b.onclick = function(){
         escolhido.textContent = j.texto;
         escolhido.setAttribute('data-quando', j.quando);
+        escolhido.setAttribute('data-icones', JSON.stringify(j.icones || []));
+        noCampo(j.icones || []);
         busca.value = j.texto;
         busca.title = j.texto;
         lista.hidden = true;
@@ -122,7 +155,7 @@
             if (vistos[chave]) return;
             vistos[chave] = true;
             var q = new Date(e.date);
-            jogos.push({quando: q.getTime(), texto: dois(q.getDate()) + '/' + dois(q.getMonth()+1) + ' ' + dois(q.getHours()) + ':' + dois(q.getMinutes()) + ' - ' + l[0] + ' - ' + confronto(e.name)});
+            jogos.push({quando: q.getTime(), icones: icones(e), texto: dois(q.getDate()) + '/' + dois(q.getMonth()+1) + ' ' + dois(q.getHours()) + ':' + dois(q.getMinutes()) + ' - ' + l[0] + ' - ' + confronto(e.name)});
           });
         })
         .catch(function(){ falhou = true; }));
@@ -130,12 +163,15 @@
   }
   Promise.all(pedidos).then(function(){
     carregando = false;
+    box.jogosCarregados = jogos;
+    box.dispatchEvent(new Event('jogos'));
     jogos.sort(function(a,b){ return a.quando - b.quando; });
     mostrar();
   });
   busca.addEventListener('input', function(){
     escolhido.textContent = '';
     busca.title = '';
+    noCampo([]);
     mostrar();
   });
   busca.addEventListener('focus', function(){ busca.select(); });
@@ -310,7 +346,7 @@
     res.innerHTML = html;
     box.dados = {pa: pa, tipo: tipo.options[tipo.selectedIndex].text, total: investido, odds: odds, lucro: Math.round(lucro*100)/100,
       pernas: filled.map(function(el, k){
-        return {casa: box.querySelectorAll('.casa')[inputs.indexOf(el)].value.trim() || 'Casa não informada', odd: odds[k], valor: apostas[k], usd: fator[k] === 1 ? 0 : apostas[k]/fator[k]};
+        return {casa: box.querySelectorAll('.casa')[inputs.indexOf(el)].value.trim() || 'Casa não informada', odd: odds[k], ganho: ganho[k], volta: volta[k], valor: apostas[k], usd: fator[k] === 1 ? 0 : apostas[k]/fator[k]};
       })};
   }
   var todosValores = box.querySelectorAll('.valor');
@@ -441,7 +477,8 @@
     botao('Salvar alterações', function(){
       var novas = linhas.map(function(l, i){
         var antiga = s.pernas[i], v = num(l.valor), taxa = antiga.usd ? antiga.valor / antiga.usd : 1;
-        return {casa: l.casa.value.trim(), odd: num(l.odd), valor: v * taxa, usd: antiga.usd ? v : 0};
+        var odd = num(l.odd);
+        return {casa: l.casa.value.trim(), odd: odd, ganho: odd === antiga.odd ? antiga.ganho : undefined, volta: antiga.volta, valor: v * taxa, usd: antiga.usd ? v : 0};
       });
       var r = num(resultado);
       if (!isFinite(r) || novas.some(function(x){ return !x.casa || !(x.odd > 1) || !(x.valor >= 0); })) {
@@ -460,6 +497,24 @@
     });
     botao('Cancelar', desenhar);
   }
+  function escudos(alvo, s){
+    var urls = s.icones;
+    if (!urls || !urls.length) {
+      var igual = (box.jogosCarregados || []).filter(function(j){ return times(j.texto) === times(s.jogo); })[0];
+      urls = igual ? igual.icones : [];
+    }
+    urls.forEach(function(u){
+      var img = document.createElement('img');
+      img.src = u;
+      img.alt = '';
+      img.width = 16;
+      img.height = 16;
+      img.style.cssText = 'vertical-align:middle;margin-right:3px;object-fit:contain';
+      img.onerror = function(){ img.remove(); };
+      alvo.appendChild(img);
+    });
+  }
+  box.addEventListener('jogos', function(){ if (painel.hidden) desenhar(); });
   function lembretes(){
     var quadro = box.querySelector('.lembretes'), agora = Date.now(), vistos = {};
     var proximos = lista.filter(function(s){
@@ -474,7 +529,9 @@
     proximos.forEach(function(s){
       var min = Math.ceil((horario(s) - agora) / 60000);
       var falta = min <= 0 ? 'já começou' : 'começa em ' + (min >= 1440 ? Math.floor(min/1440) + 'd ' : '') + (min >= 60 ? Math.floor(min%1440/60) + 'h ' : '') + (min%60) + 'min';
-      var p = el('p', times(s.jogo) + ' · ' + falta);
+      var p = el('p', '');
+      escudos(p, s);
+      p.appendChild(document.createTextNode(times(s.jogo) + ' · ' + falta));
       p.style.margin = '3px 0';
       if (min > 0 && min <= 30) p.className = 'no';
       quadro.appendChild(p);
@@ -502,6 +559,94 @@
   function estado(){ return lista.map(function(s){ return finalizada(s) ? '1' : '0'; }).join(''); }
   setInterval(function(){ if (painel.hidden && estado() !== assinatura) desenhar(); }, 30000);
   var secaoAberta = [true, false];
+  function somar(itens){ return itens.reduce(function(t,x){ return t + x.lucro; }, 0); }
+  function porDia(itens){
+    var dias = {};
+    itens.forEach(function(x){ (dias[x.data] = dias[x.data] || []).push(x); });
+    return Object.keys(dias).sort().map(function(k){ return {dia: k, total: somar(dias[k]), qtd: dias[k].length}; });
+  }
+  function novoId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+  lista.forEach(function(x){ if (!x.id) x.id = novoId(); });
+  gravar();
+  function baixar(nome, conteudo, tipoArquivo){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([conteudo], {type: tipoArquivo}));
+    a.download = nome;
+    box.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  box.querySelector('.csv').onclick = function(){
+    function txt(v){ v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+    function n(v){ return Number(v).toFixed(2).replace('.', ','); }
+    var doMes = lista.filter(function(x){ return x.data.slice(0,7) === mes.value; })
+      .sort(function(a,b){ return a.data.localeCompare(b.data); });
+    var linhas = ['Data;Jogo;Estratégia;Casas;Total apostado;Resultado;Situação'];
+    doMes.forEach(function(x){
+      linhas.push([x.data.split('-').reverse().join('/'), txt(x.jogo), txt(x.tipo || 'Surebet'),
+        txt((x.pernas || []).map(function(q){ return q.casa; }).join(' / ')), n(x.total), n(x.lucro), finalizada(x) ? 'Finalizada' : 'Em aberto (previsto)'].join(';'));
+    });
+    linhas.push('', 'Dia;Resultado;Quantidade');
+    porDia(doMes).forEach(function(d){ linhas.push([d.dia.split('-').reverse().join('/'), n(d.total), d.qtd].join(';')); });
+    linhas.push('Total do mês;' + n(somar(doMes)) + ';' + doMes.length);
+    baixar('balanco-' + mes.value + '.csv', '\ufeff' + linhas.join('\r\n'), 'text/csv;charset=utf-8');
+  };
+  box.querySelector('.backup').onclick = function(){
+    baixar('backup-surebets-' + hoje() + '.json', JSON.stringify(lista), 'application/json');
+  };
+  box.querySelector('.restaurar').onchange = function(e){
+    var arquivo = e.target.files[0];
+    if (!arquivo) return;
+    var leitor = new FileReader();
+    leitor.onload = function(){
+      try {
+        var novos = JSON.parse(leitor.result), tem = {};
+        lista.forEach(function(x){ tem[x.id] = true; });
+        novos = novos.filter(function(x){ return x && typeof x.data === 'string' && typeof x.lucro === 'number' && Array.isArray(x.odds) && !tem[x.id]; });
+        novos.forEach(function(x){ if (!x.id) x.id = novoId(); lista.push(x); });
+        gravar();
+        desenhar();
+        aviso.textContent = novos.length + ' apostas restauradas.';
+      } catch (erro) { aviso.textContent = 'Arquivo de backup inválido.'; }
+      e.target.value = '';
+    };
+    leitor.readAsText(arquivo);
+  };
+  function resultadoCom(s, vencedoras){
+    var pago = s.pernas.reduce(function(t, x, i){
+      var g = typeof x.ganho === 'number' ? x.ganho : (s.tipo === 'Extrair freebet' && i === 0 ? x.odd - 1 : x.odd);
+      return t + x.valor * (vencedoras.indexOf(i) > -1 ? g : (x.volta || 0));
+    }, 0);
+    return Math.round((pago - s.total) * 100) / 100;
+  }
+  function vencedora(s){
+    var bloco = document.createElement('div');
+    bloco.style.marginBottom = '10px';
+    bloco.appendChild(el('p', s.ganhou ? 'Marcada como vencedora: ' + s.ganhou : 'Qual odd ganhou?'));
+    var opcoes = s.pernas.map(function(x, i){ return [i]; });
+    if (s.tipo === 'Duplo green' || s.pa) {
+      s.pernas.forEach(function(x, i){
+        for (var j = i + 1; j < s.pernas.length; j++) opcoes.push([i, j]);
+      });
+    }
+    opcoes.forEach(function(v){
+      var nomes = v.map(function(i){ return s.pernas[i].casa + ' (' + String(s.pernas[i].odd).replace('.', ',') + ')'; }).join(' + ');
+      var b = el('button', (v.length > 1 ? 'Pagaram as duas: ' : 'Ganhou: ') + nomes + ' → ' + brl(resultadoCom(s, v)));
+      b.type = 'button';
+      b.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:4px;padding:7px 10px;border:1px solid #14532d;border-radius:4px;background:#f0f8f2;color:#1a1a1a;cursor:pointer';
+      b.onclick = function(){
+        if (typeof s.previsto !== 'number') s.previsto = s.lucro;
+        s.lucro = resultadoCom(s, v);
+        s.ganhou = nomes;
+        s.final = true;
+        secaoAberta[1] = true;
+        gravar();
+        desenhar();
+      };
+      bloco.appendChild(b);
+    });
+    return bloco;
+  }
   function desenhar(){
     lembretes();
     assinatura = estado();
@@ -510,8 +655,20 @@
     principal.hidden = false;
     var doMes = lista.filter(function(s){ return s.data.slice(0,7) === mes.value; });
     var soma = doMes.reduce(function(t,s){ return t + s.lucro; }, 0);
-    saldo.textContent = (soma < 0 ? 'Prejuízo no mês: ' : 'Lucro no mês: ') + brl(Math.abs(soma)) + ' (' + doMes.length + ' salvas)';
+    var deHoje = lista.filter(function(x){ return x.data === hoje(); });
+    var somaHoje = somar(deHoje);
+    var saldoDia = box.querySelector('.saldo-dia');
+    saldoDia.textContent = (somaHoje < 0 ? 'Prejuízo de hoje: ' : 'Lucro de hoje: ') + brl(Math.abs(somaHoje));
+    saldoDia.className = 'saldo-dia ' + (somaHoje < 0 ? 'no' : 'ok');
+    saldo.textContent = 'Total do mês: ' + brl(soma) + ' (' + doMes.length + ' salvas)';
     saldo.className = 'saldo ' + (soma < 0 ? 'no' : 'ok');
+    var dias = box.querySelector('.dias');
+    dias.textContent = '';
+    porDia(doMes).forEach(function(d){
+      var linha = el('p', d.dia.split('-').reverse().join('/') + ': ' + brl(d.total) + ' (' + d.qtd + ')');
+      linha.className = d.total < 0 ? 'no' : 'ok';
+      dias.appendChild(linha);
+    });
     hist.textContent = '';
     doMes.sort(function(a,b){ return b.data.localeCompare(a.data); });
     function estrategia(s){ return (s.tipo || 'Surebet').replace('Surebet normal', 'Surebet'); }
@@ -547,6 +704,7 @@
       var resumo0 = el('summary', '');
       var nomes = el('span', times(s.jogo));
       nomes.style.cssText = 'font-weight:700;font-size:13px;color:#1d4ed8';
+      escudos(resumo0, s);
       resumo0.appendChild(nomes);
       var q = horario(s);
       var quandoTxt = q ? new Date(q).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : s.data.slice(8) + '/' + s.data.slice(5,7);
@@ -605,6 +763,7 @@
         painel.appendChild(voltar);
         painel.appendChild(el('h3', 'Detalhes da aposta'));
         while (resumo.nextSibling) painel.appendChild(resumo.nextSibling);
+        if ((s.pernas || []).length) painel.appendChild(vencedora(s));
         var editar = el('button', 'Editar aposta');
         editar.type = 'button';
         editar.style.cssText = 'margin-left:8px;padding:6px 12px;border:1px solid #14532d;border-radius:4px;background:#fff;color:#14532d;cursor:pointer';
@@ -613,7 +772,10 @@
         var fechar = el('button', fim ? 'Reabrir aposta' : 'Finalizar aposta');
         fechar.type = 'button';
         fechar.style.cssText = 'margin-left:8px;padding:6px 12px;border:1px solid #14532d;border-radius:4px;background:#14532d;color:#fff;cursor:pointer';
-        fechar.onclick = function(){ s.final = !fim; gravar(); aberta = null; desenhar(); };
+        fechar.onclick = function(){
+          if (fim && typeof s.previsto === 'number') { s.lucro = s.previsto; delete s.previsto; delete s.ganhou; }
+          s.final = !fim; gravar(); aberta = null; desenhar();
+        };
         painel.appendChild(fechar);
         painel.hidden = false;
         principal.hidden = true;
@@ -627,7 +789,7 @@
       aviso.textContent = 'Preencha a casa de aposta de cada odd antes de salvar.';
       return;
     }
-    lista.push({quando: box.querySelector('.jogo').textContent ? Number(box.querySelector('.jogo').getAttribute('data-quando')) : 0, data: hoje(), jogo: box.querySelector('.jogo').textContent || box.querySelector('.busca').value.trim() || 'Sem jogo',
+    lista.push({id: novoId(), icones: box.querySelector('.jogo').textContent ? JSON.parse(box.querySelector('.jogo').getAttribute('data-icones') || '[]') : [], quando: box.querySelector('.jogo').textContent ? Number(box.querySelector('.jogo').getAttribute('data-quando')) : 0, data: hoje(), jogo: box.querySelector('.jogo').textContent || box.querySelector('.busca').value.trim() || 'Sem jogo',
       tipo: d.tipo, pa: d.pa, total: d.total, odds: d.odds, pernas: d.pernas, lucro: d.lucro});
     if (gravar()) { grupoAberto = 'false|' + d.tipo; secaoAberta[0] = true; aviso.textContent = 'Surebet salva.'; mes.value = hoje().slice(0,7); }
     else lista.pop();
