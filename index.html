@@ -840,13 +840,17 @@
       nomes.style.cssText = 'font-weight:700;font-size:13px;color:#1d4ed8';
       escudos(resumo0, s);
       resumo0.appendChild(nomes);
-      var q = horario(s);
-      var quandoTxt = q ? new Date(q).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : s.data.slice(8) + '/' + s.data.slice(5,7);
-      var info = el('span', quandoTxt + ' · ' + brl(s.lucro));
-      info.style.cssText = 'display:block;margin-left:14px;color:#555';
-      resumo0.appendChild(info);
+      if (s.pa || s.tipo === 'Duplo green') {
+        var n = ['Primeira odd','Segunda odd','Terceira odd'].indexOf(s.pa);
+        var odd = n > -1 && s.odds[n] ? ' (' + String(s.odds[n]).replace('.', ',') + ')' : '';
+        var info = el('span', s.pa ? 'PA: ' + s.pa.charAt(0).toLowerCase() + s.pa.slice(1) + odd : 'PA não informado');
+        info.style.cssText = 'display:block;margin-left:14px;font-weight:700;color:#c2410c';
+        resumo0.appendChild(info);
+      }
       item.appendChild(resumo0);
       item.appendChild(el('p', s.jogo));
+      var qd = horario(s);
+      item.appendChild(el('p', (qd ? 'Jogo: ' + new Date(qd).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'Salva em ' + s.data.split('-').reverse().join('/'))));
       item.appendChild(el('p', estrategia(s) + (s.pa ? ' | PA: ' + s.pa : '')));
       item.appendChild(el('p', 'Total ' + brl(s.total) + ' | Odds ' + s.odds.join(' / ')));
       (s.pernas || []).forEach(function(x){
@@ -877,11 +881,6 @@
       };
       item.appendChild(del);
       var resumo = item.firstChild;
-      (s.pernas || []).forEach(function(x){
-        if (x.casa === 'Casa não informada') return;
-        info.appendChild(document.createTextNode(' · '));
-        info.appendChild(marca(x.casa));
-      });
       resumo.onclick = function(e){
         e.preventDefault();
         aberta = s;
